@@ -1,837 +1,262 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Island Battle Royale</title>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Island Adventure 3D</title>
 <style>
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  overflow: hidden;
-  background: #87ceeb;
-  font-family: Arial, sans-serif;
-}
-
-canvas {
-  display: block;
-}
-
-#hud {
-  position: fixed;
-  top: 15px;
-  left: 15px;
-  padding: 15px;
-  color: white;
-  background: #15202dcc;
-  border-radius: 12px;
-  font-size: 15px;
-  line-height: 1.8;
-  z-index: 2;
-}
-
-#crosshair {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  color: white;
-  font-size: 25px;
-  text-shadow: 0 0 5px black;
-  pointer-events: none;
-}
-
-#start {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: #07172dcc;
-  color: white;
-  text-align: center;
-  z-index: 5;
-}
-
-#start button {
-  background: #168cff;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  padding: 15px 40px;
-  font-size: 22px;
-  cursor: pointer;
-}
-
-#message {
-  position: fixed;
-  top: 35%;
-  width: 100%;
-  text-align: center;
-  color: white;
-  font-size: 42px;
-  font-weight: bold;
-  text-shadow: 2px 2px 8px black;
-  display: none;
-  pointer-events: none;
-}
-
-#controls {
-  position: fixed;
-  bottom: 15px;
-  left: 15px;
-  color: white;
-  background: #15202dcc;
-  padding: 10px;
-  border-radius: 8px;
-  font-size: 13px;
-}
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#8bd4ff; font-family:Arial,sans-serif; }
+  canvas { display:block; }
+  #hud { position:fixed; inset:0; color:white; pointer-events:none; text-shadow:1px 2px 3px #222; }
+  #help { position:absolute; top:16px; left:16px; padding:12px 15px; border-radius:10px; background:#172331cc; line-height:1.5; }
+  #stats { position:absolute; top:16px; right:16px; padding:12px 15px; border-radius:10px; background:#172331cc; text-align:right; }
+  #health { position:absolute; bottom:24px; left:50%; transform:translateX(-50%); width:260px; }
+  .bar { height:13px; margin-top:5px; background:#222a; border:1px solid white; border-radius:8px; overflow:hidden; }
+  #healthFill { width:100%; height:100%; background:#54d85d; }
+  #message { position:absolute; top:45%; width:100%; text-align:center; font-size:30px; font-weight:bold; }
 </style>
 </head>
-
 <body>
-
 <div id="hud">
-  <b>ISLAND BATTLE ROYALE</b><br>
-  Health: <span id="health">100</span><br>
-  Opponents: <span id="bots">12</span><br>
-  Ammo: <span id="ammo">30</span><br>
-  Storm: <span id="storm">200</span>m
-</div>
-
-<div id="crosshair">+</div>
-
-<div id="controls">
-  WASD: Move | Mouse: Aim<br>
-  Click: Shoot | R: Reload | Space: Jump
-</div>
-
-<div id="message"></div>
-
-<div id="start">
-  <div>
-    <h1>ISLAND BATTLE ROYALE</h1>
-    <p>12 AI opponents. Be the last player standing.</p>
-    <p>Explore the island, fight opponents, and survive the storm.</p>
-    <button id="play">PLAY</button>
-  </div>
+  <div id="help"><b>ISLAND ADVENTURE</b><br>Move: WASD / arrow keys<br>Look: drag mouse<br>Collect glowing crystals</div>
+  <div id="stats">Crystals: <span id="score">0</span> / <span id="total">10</span></div>
+  <div id="health">Energy<div class="bar"><div id="healthFill"></div></div></div>
+  <div id="message"></div>
 </div>
 
 <script type="module">
-import * as THREE from
-'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-
-// ====================================
-// SCENE
-// ====================================
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
 const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8bd4ff);
+scene.fog = new THREE.Fog(0x8bd4ff, 90, 260);
 
-scene.background = new THREE.Color(0x8bc8ed);
-scene.fog = new THREE.Fog(0x8bc8ed, 220, 600);
-
-const camera = new THREE.PerspectiveCamera(
-  70,
-  innerWidth / innerHeight,
-  0.1,
-  1000
-);
-
-const renderer = new THREE.WebGLRenderer({
-  antialias: true
-});
-
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 500);
+const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 
-// ====================================
-// LIGHTING
-// ====================================
-
-scene.add(new THREE.HemisphereLight(
-  0xddeeff,
-  0x536d40,
-  2.2
-));
-
-const sun = new THREE.DirectionalLight(0xfff2d4, 3);
-
-sun.position.set(100, 150, 80);
+scene.add(new THREE.HemisphereLight(0xdff4ff,0x52633a,2));
+const sun = new THREE.DirectionalLight(0xfff0d5,3);
+sun.position.set(-50,90,45);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-
+sun.shadow.mapSize.set(2048,2048);
 scene.add(sun);
 
-// ====================================
-// TERRAIN
-// ====================================
+const material = (color, roughness=1) =>
+  new THREE.MeshStandardMaterial({color,roughness});
 
-const islandRadius = 200;
+const grass = material(0x72b94f);
+const dirt = material(0x8e7652);
+const trunk = material(0x68452c);
+const leaves = [0x287b3d,0x358d43,0x4b9e48].map(c=>material(c));
+const crystalMat = new THREE.MeshStandardMaterial({
+  color:0x44eaff, emissive:0x087bff, emissiveIntensity:1.5, roughness:0.25
+});
 
-const ground = new THREE.Mesh(
-  new THREE.CylinderGeometry(
-    islandRadius,
-    islandRadius,
-    16,
-    80
-  ),
-  new THREE.MeshStandardMaterial({
-    color: 0x7c9d58,
-    roughness: 1
-  })
-);
+// Island and surrounding water
+const island = new THREE.Mesh(new THREE.CylinderGeometry(95,105,12,64),dirt);
+island.position.y=-6;
+island.receiveShadow=true;
+scene.add(island);
 
-ground.position.y = -8;
-ground.receiveShadow = true;
+const ground = new THREE.Mesh(new THREE.CircleGeometry(95,64),grass);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=0.05;
+ground.receiveShadow=true;
 scene.add(ground);
 
-const grass = new THREE.Mesh(
-  new THREE.CircleGeometry(islandRadius, 80),
-  new THREE.MeshStandardMaterial({
-    color: 0x7eae57,
-    roughness: 1
-  })
-);
-
-grass.rotation.x = -Math.PI / 2;
-grass.position.y = 0.03;
-grass.receiveShadow = true;
-scene.add(grass);
-
-// Water surrounding the island
-
 const water = new THREE.Mesh(
-  new THREE.PlaneGeometry(2000, 2000),
-  new THREE.MeshStandardMaterial({
-    color: 0x228bc5,
-    roughness: 0.3
-  })
+  new THREE.PlaneGeometry(1000,1000),
+  material(0x36a9d8,0.25)
 );
-
-water.rotation.x = -Math.PI / 2;
-water.position.y = -16.1;
-
+water.rotation.x=-Math.PI/2;
+water.position.y=-12.2;
 scene.add(water);
 
-// ====================================
-// BUILDINGS
-// ====================================
-
-const obstacles = [];
-
-function createBuilding(x, z) {
-  const building = new THREE.Group();
-
-  const wallMaterial = new THREE.MeshStandardMaterial({
-    color: 0xd3c2a2
-  });
-
-  const roofMaterial = new THREE.MeshStandardMaterial({
-    color: 0x8b4938
-  });
-
-  const walls = new THREE.Mesh(
-    new THREE.BoxGeometry(15, 10, 15),
-    wallMaterial
+// Hills
+for(let i=0;i<18;i++){
+  const r=8+Math.random()*15;
+  const hill=new THREE.Mesh(
+    new THREE.SphereGeometry(r,24,16),
+    material(i%3===0?0x689c45:0x72b94f)
   );
-
-  walls.position.y = 5;
-  walls.castShadow = true;
-  walls.receiveShadow = true;
-
-  building.add(walls);
-
-  const roof = new THREE.Mesh(
-    new THREE.ConeGeometry(12, 6, 4),
-    roofMaterial
-  );
-
-  roof.position.y = 13;
-  roof.rotation.y = Math.PI / 4;
-  roof.castShadow = true;
-
-  building.add(roof);
-
-  building.position.set(x, 0, z);
-
-  scene.add(building);
-
-  obstacles.push({
-    x,
-    z,
-    radius: 11
-  });
+  const a=Math.random()*Math.PI*2, d=15+Math.random()*65;
+  hill.position.set(Math.cos(a)*d,r*.25-1,Math.sin(a)*d);
+  hill.scale.y=.5;
+  hill.castShadow=true;
+  scene.add(hill);
 }
 
-for (let i = 0; i < 16; i++) {
-  const angle = Math.random() * Math.PI * 2;
-  const distance = 35 + Math.random() * 125;
+// Trees
+function addTree(x,z,s=1){
+  const g=new THREE.Group();
+  const t=new THREE.Mesh(new THREE.CylinderGeometry(.4,.65,5,8),trunk);
+  t.position.y=2.5;
+  t.castShadow=true;
+  g.add(t);
 
-  createBuilding(
-    Math.cos(angle) * distance,
-    Math.sin(angle) * distance
-  );
+  for(let i=0;i<3;i++){
+    const crown=new THREE.Mesh(
+      new THREE.ConeGeometry(3.2-i*.45,4.5,9),
+      leaves[Math.floor(Math.random()*leaves.length)]
+    );
+    crown.position.y=4.5+i*1.5;
+    crown.castShadow=true;
+    g.add(crown);
+  }
+  g.position.set(x,0,z);
+  g.scale.setScalar(s);
+  scene.add(g);
+}
+for(let i=0;i<75;i++){
+  const a=Math.random()*Math.PI*2,d=18+Math.random()*70;
+  addTree(Math.cos(a)*d,Math.sin(a)*d,.7+Math.random()*.6);
 }
 
-// ====================================
-// TREES
-// ====================================
-
-function createTree(x, z) {
-  const tree = new THREE.Group();
-
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.8, 1.2, 8, 8),
-    new THREE.MeshStandardMaterial({
-      color: 0x705035
-    })
+// Buildings
+function addBuilding(x,z){
+  const g=new THREE.Group();
+  const w=8+Math.random()*4,h=5+Math.random()*3,d=7+Math.random()*4;
+  const wall=new THREE.Mesh(
+    new THREE.BoxGeometry(w,h,d),
+    material([0xd2c6a9,0xb5c1c7,0xc4a77d][Math.floor(Math.random()*3)])
   );
+  wall.position.y=h/2;
+  wall.castShadow=true;
+  g.add(wall);
 
-  trunk.position.y = 4;
-  trunk.castShadow = true;
-  tree.add(trunk);
-
-  const leaves = new THREE.Mesh(
-    new THREE.ConeGeometry(5, 13, 9),
-    new THREE.MeshStandardMaterial({
-      color: 0x286a35
-    })
+  const roof=new THREE.Mesh(
+    new THREE.ConeGeometry(w*.78,3,4),material(0x78503b)
   );
+  roof.position.y=h+1.5;
+  roof.rotation.y=Math.PI/4;
+  roof.castShadow=true;
+  g.add(roof);
 
-  leaves.position.y = 12;
-  leaves.castShadow = true;
-  tree.add(leaves);
+  const door=new THREE.Mesh(new THREE.BoxGeometry(1.5,2.8,.15),material(0x493528));
+  door.position.set(0,1.4,d/2+.08);
+  g.add(door);
 
-  tree.position.set(x, 0, z);
-
-  scene.add(tree);
-
-  obstacles.push({
-    x,
-    z,
-    radius: 3
-  });
+  g.position.set(x,0,z);
+  g.rotation.y=Math.random()*Math.PI*2;
+  scene.add(g);
 }
+addBuilding(-22,-18);
+addBuilding(24,-27);
+addBuilding(35,18);
+addBuilding(-38,28);
 
-for (let i = 0; i < 100; i++) {
-  const angle = Math.random() * Math.PI * 2;
-  const distance = 20 + Math.random() * 165;
+// Player placeholder
+const player=new THREE.Group();
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.8,1.4,5,10),material(0x2678d8));
+body.position.y=1.7;
+body.castShadow=true;
+player.add(body);
 
-  createTree(
-    Math.cos(angle) * distance,
-    Math.sin(angle) * distance
-  );
-}
-
-// ====================================
-// PLAYER
-// ====================================
-
-const player = new THREE.Group();
-
+const head=new THREE.Mesh(new THREE.SphereGeometry(.62,16,12),material(0xe6b58c));
+head.position.y=3.05;
+head.castShadow=true;
+player.add(head);
 scene.add(player);
 
-function makeMaterial(color) {
-  return new THREE.MeshStandardMaterial({
-    color,
-    roughness: 0.7
-  });
+// Collectible crystals
+const crystals=[];
+for(let i=0;i<10;i++){
+  const a=Math.random()*Math.PI*2,d=15+Math.random()*65;
+  const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(1.2),crystalMat);
+  crystal.position.set(Math.cos(a)*d,1.5,Math.sin(a)*d);
+  crystal.castShadow=true;
+  scene.add(crystal);
+  crystals.push(crystal);
 }
+document.getElementById("total").textContent=crystals.length;
 
-const playerBody = new THREE.Mesh(
-  new THREE.CapsuleGeometry(0.65, 1.1, 4, 8),
-  makeMaterial(0x1677ff)
-);
+const keys={};
+addEventListener("keydown",e=>keys[e.key.toLowerCase()]=true);
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
 
-playerBody.position.y = 1.3;
-playerBody.castShadow = true;
-player.add(playerBody);
-
-const playerHead = new THREE.Mesh(
-  new THREE.SphereGeometry(0.42, 16, 16),
-  makeMaterial(0xe5ad86)
-);
-
-playerHead.position.y = 2.35;
-player.add(playerHead);
-
-player.position.set(0, 0, 0);
-
-// ====================================
-// GAME STATE
-// ====================================
-
-const keys = {};
-
-let yaw = 0;
-let pitch = 0;
-
-let locked = false;
-let gameOver = false;
-
-let health = 100;
-let ammo = 30;
-let reserveAmmo = 120;
-
-let velocityY = 0;
-let onGround = true;
-
-let stormRadius = 200;
-
-const bots = [];
-
-const clock = new THREE.Clock();
-
-const raycaster = new THREE.Raycaster();
-
-const bulletMaterial = new THREE.MeshBasicMaterial({
-  color: 0xffe7a0
+let yaw=0,pitch=-.12,dragging=false,lastX=0,lastY=0;
+renderer.domElement.addEventListener("pointerdown",e=>{
+  dragging=true;lastX=e.clientX;lastY=e.clientY;
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener("pointerup",()=>dragging=false);
+renderer.domElement.addEventListener("pointermove",e=>{
+  if(!dragging)return;
+  yaw-=(e.clientX-lastX)*.004;
+  pitch-=(e.clientY-lastY)*.003;
+  pitch=Math.max(-.65,Math.min(.35,pitch));
+  lastX=e.clientX;lastY=e.clientY;
 });
 
-// ====================================
-// CONTROLS
-// ====================================
+let score=0;
+const clock=new THREE.Clock();
 
-document.addEventListener('keydown', event => {
-  keys[event.code] = true;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.04);
 
-  if (event.code === 'KeyR') {
-    reload();
+  let f=0,s=0;
+  if(keys.w||keys.arrowup)f++;
+  if(keys.s||keys.arrowdown)f--;
+  if(keys.d||keys.arrowright)s++;
+  if(keys.a||keys.arrowleft)s--;
+
+  const len=Math.hypot(f,s)||1;
+  f/=len;s/=len;
+  const speed=14;
+
+  player.position.x+=(Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt;
+  player.position.z+=(Math.cos(yaw)*f-Math.sin(yaw)*s)*speed*dt;
+
+  const dist=Math.hypot(player.position.x,player.position.z);
+  if(dist>88){
+    player.position.x*=88/dist;
+    player.position.z*=88/dist;
   }
-});
+  player.rotation.y=yaw;
 
-document.addEventListener('keyup', event => {
-  keys[event.code] = false;
-});
-
-document.addEventListener('mousemove', event => {
-  if (!locked) return;
-
-  yaw -= event.movementX * 0.002;
-  pitch -= event.movementY * 0.002;
-
-  pitch = Math.max(-0.9, Math.min(0.9, pitch));
-});
-
-document.getElementById('play').onclick = () => {
-  renderer.domElement.requestPointerLock();
-};
-
-document.addEventListener('pointerlockchange', () => {
-  locked =
-    document.pointerLockElement === renderer.domElement;
-
-  document.getElementById('start').style.display =
-    locked ? 'none' : 'grid';
-});
-
-// ====================================
-// AI CHARACTERS
-// ====================================
-
-function createBot(x, z) {
-  const bot = new THREE.Group();
-
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.65, 1.1, 4, 8),
-    makeMaterial(0xe23c3c)
+  // Follow camera
+  camera.position.set(
+    player.position.x+Math.sin(yaw)*9,
+    player.position.y+5.2-pitch*5,
+    player.position.z+Math.cos(yaw)*9
+  );
+  camera.lookAt(
+    player.position.x-Math.sin(yaw)*2,
+    player.position.y+2.2+pitch*5,
+    player.position.z-Math.cos(yaw)*2
   );
 
-  body.position.y = 1.3;
-  body.castShadow = true;
-
-  bot.add(body);
-
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.42, 16, 16),
-    makeMaterial(0xe5ad86)
-  );
-
-  head.position.y = 2.35;
-
-  bot.add(head);
-
-  bot.position.set(x, 0, z);
-
-  bot.userData.health = 100;
-  bot.userData.speed = 4 + Math.random() * 2;
-
-  bot.userData.attackTimer = Math.random() * 2;
-
-  bot.userData.wanderAngle =
-    Math.random() * Math.PI * 2;
-
-  bot.userData.wanderTimer = 0;
-
-  scene.add(bot);
-
-  bots.push(bot);
-}
-
-for (let i = 0; i < 12; i++) {
-  const angle = Math.random() * Math.PI * 2;
-  const distance = 45 + Math.random() * 120;
-
-  createBot(
-    Math.cos(angle) * distance,
-    Math.sin(angle) * distance
-  );
-}
-
-// ====================================
-// COLLISION
-// ====================================
-
-function collides(x, z, radius = 1) {
-  for (const obstacle of obstacles) {
-    const dx = x - obstacle.x;
-    const dz = z - obstacle.z;
-
-    if (
-      dx * dx + dz * dz <
-      (radius + obstacle.radius) ** 2
-    ) {
-      return true;
+  // Rotate and collect crystals
+  for(let i=crystals.length-1;i>=0;i--){
+    const c=crystals[i];
+    c.rotation.y+=dt*1.5;
+    c.position.y=1.5+Math.sin(performance.now()*.002+i)*.25;
+    if(c.position.distanceTo(player.position)<3){
+      scene.remove(c);
+      crystals.splice(i,1);
+      score++;
+      document.getElementById("score").textContent=score;
     }
   }
 
-  return false;
+  if(score===10)document.getElementById("message").textContent="Island explored!";
+
+  renderer.render(scene,camera);
 }
+animate();
 
-// ====================================
-// HUD
-// ====================================
-
-function updateHUD() {
-  document.getElementById('health').textContent =
-    health;
-
-  document.getElementById('bots').textContent =
-    bots.length;
-
-  document.getElementById('ammo').textContent =
-    ammo + ' / ' + reserveAmmo;
-}
-
-function showMessage(text) {
-  const message = document.getElementById('message');
-
-  message.textContent = text;
-  message.style.display = 'block';
-}
-
-function endGame(text) {
-  if (gameOver) return;
-
-  gameOver = true;
-
-  showMessage(text);
-
-  document.exitPointerLock();
-}
-
-// ====================================
-// SHOOTING
-// ====================================
-
-function shoot() {
-  if (!locked || gameOver) return;
-
-  if (ammo <= 0) {
-    return;
-  }
-
-  ammo--;
-
-  updateHUD();
-
-  raycaster.setFromCamera(
-    new THREE.Vector2(0, 0),
-    camera
-  );
-
-  raycaster.far = 200;
-
-  const hits = raycaster.intersectObjects(
-    bots,
-    true
-  );
-
-  if (hits.length === 0) return;
-
-  let bot = hits[0].object;
-
-  while (bot.parent && !bots.includes(bot)) {
-    bot = bot.parent;
-  }
-
-  if (!bots.includes(bot)) return;
-
-  bot.userData.health -= 50;
-
-  if (bot.userData.health <= 0) {
-    scene.remove(bot);
-
-    bots.splice(bots.indexOf(bot), 1);
-
-    updateHUD();
-
-    if (bots.length === 0) {
-      endGame('VICTORY!');
-    }
-  }
-}
-
-document.addEventListener('mousedown', event => {
-  if (event.button === 0) {
-    shoot();
-  }
-});
-
-// ====================================
-// RELOAD
-// ====================================
-
-function reload() {
-  if (ammo === 30 || reserveAmmo === 0) {
-    return;
-  }
-
-  const needed = 30 - ammo;
-
-  const amount = Math.min(needed, reserveAmmo);
-
-  ammo += amount;
-  reserveAmmo -= amount;
-
-  updateHUD();
-}
-
-// ====================================
-// STORM
-// ====================================
-
-const stormRing = new THREE.Mesh(
-  new THREE.TorusGeometry(
-    stormRadius,
-    2,
-    8,
-    100
-  ),
-  new THREE.MeshBasicMaterial({
-    color: 0x934dff
-  })
-);
-
-stormRing.rotation.x = Math.PI / 2;
-stormRing.position.y = 1;
-
-scene.add(stormRing);
-
-// ====================================
-// GAME LOOP
-// ====================================
-
-function update() {
-  requestAnimationFrame(update);
-
-  const dt = Math.min(clock.getDelta(), 0.05);
-
-  if (locked && !gameOver) {
-
-    // Player movement
-
-    const forward = new THREE.Vector3(
-      -Math.sin(yaw),
-      0,
-      -Math.cos(yaw)
-    );
-
-    const right = new THREE.Vector3(
-      Math.cos(yaw),
-      0,
-      -Math.sin(yaw)
-    );
-
-    const move = new THREE.Vector3();
-
-    if (keys.KeyW) move.add(forward);
-    if (keys.KeyS) move.sub(forward);
-    if (keys.KeyD) move.add(right);
-    if (keys.KeyA) move.sub(right);
-
-    if (move.length() > 0) {
-      move.normalize().multiplyScalar(16 * dt);
-
-      const nextX = player.position.x + move.x;
-      const nextZ = player.position.z + move.z;
-
-      if (!collides(nextX, player.position.z)) {
-        player.position.x = nextX;
-      }
-
-      if (!collides(player.position.x, nextZ)) {
-        player.position.z = nextZ;
-      }
-    }
-
-    // Jump
-
-    if (keys.Space && onGround) {
-      velocityY = 11;
-      onGround = false;
-    }
-
-    velocityY -= 28 * dt;
-
-    player.position.y += velocityY * dt;
-
-    if (player.position.y < 0) {
-      player.position.y = 0;
-
-      velocityY = 0;
-      onGround = true;
-    }
-
-    // Keep player on island
-
-    const distance = Math.hypot(
-      player.position.x,
-      player.position.z
-    );
-
-    if (distance > islandRadius - 5) {
-      player.position.x *=
-        (islandRadius - 5) / distance;
-
-      player.position.z *=
-        (islandRadius - 5) / distance;
-    }
-
-    // AI opponents
-
-    for (const bot of bots) {
-      const direction = new THREE.Vector3(
-        player.position.x - bot.position.x,
-        0,
-        player.position.z - bot.position.z
-      );
-
-      const distance = direction.length();
-
-      if (distance > 8) {
-        direction.normalize();
-
-        const nextX =
-          bot.position.x +
-          direction.x * bot.userData.speed * dt;
-
-        const nextZ =
-          bot.position.z +
-          direction.z * bot.userData.speed * dt;
-
-        if (!collides(nextX, bot.position.z, 1)) {
-          bot.position.x = nextX;
-        }
-
-        if (!collides(bot.position.x, nextZ, 1)) {
-          bot.position.z = nextZ;
-        }
-
-        bot.rotation.y = Math.atan2(
-          direction.x,
-          direction.z
-        );
-      }
-
-      // Bot attacks
-
-      bot.userData.attackTimer -= dt;
-
-      if (
-        distance < 35 &&
-        bot.userData.attackTimer <= 0
-      ) {
-        bot.userData.attackTimer = 1.5;
-
-        health = Math.max(0, health - 5);
-
-        updateHUD();
-
-        if (health <= 0) {
-          endGame('YOU WERE ELIMINATED!');
-          break;
-        }
-      }
-    }
-
-    // Storm shrink
-
-    stormRadius = Math.max(
-      20,
-      stormRadius - dt * 0.08
-    );
-
-    stormRing.scale.set(
-      stormRadius / 200,
-      stormRadius / 200,
-      1
-    );
-
-    document.getElementById('storm').textContent =
-      Math.round(stormRadius);
-
-    // Third-person camera
-
-    const direction = new THREE.Vector3(
-      Math.sin(yaw) * Math.cos(pitch),
-      Math.sin(pitch),
-      Math.cos(yaw) * Math.cos(pitch)
-    );
-
-    camera.position.copy(player.position);
-
-    camera.position.y += 3;
-
-    camera.position.addScaledVector(
-      direction,
-      -8
-    );
-
-    camera.lookAt(
-      player.position.x,
-      player.position.y + 2,
-      player.position.z
-    );
-
-    player.rotation.y = yaw;
-  }
-
-  renderer.render(scene, camera);
-}
-
-update();
-
-// ====================================
-// RESIZE
-// ====================================
-
-window.addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-
+addEventListener("resize",()=>{
+  camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
-
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth,innerHeight);
 });
-
-updateHUD();
-
 </script>
 </body>
 </html>
